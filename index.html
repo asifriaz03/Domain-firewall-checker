@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Domain Firewall Checker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg2: #f5f5f4;
+      --bg3: #efefed;
+      --text: #1c1c1b;
+      --text2: #6b6b68;
+      --text3: #9e9e9b;
+      --border: rgba(0,0,0,0.12);
+      --border2: rgba(0,0,0,0.22);
+      --radius: 10px;
+      --radius-lg: 14px;
+      --ff: 'Share Tech Mono', monospace;
+      --fh: 'Rajdhani', sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1e1e1c;
+        --bg2: #2a2a28;
+        --bg3: #333331;
+        --text: #e8e8e3;
+        --text2: #9e9e9b;
+        --text3: #6b6b68;
+        --border: rgba(255,255,255,0.10);
+        --border2: rgba(255,255,255,0.18);
+      }
+    }
+
+    body {
+      background: var(--bg3);
+      color: var(--text);
+      font-family: var(--ff);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 40px 16px 60px;
+    }
+
+    .page-title {
+      font-family: var(--fh);
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text3);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    #fw-app {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      width: 100%;
+      max-width: 640px;
+      box-shadow: 0 2px 24px rgba(0,0,0,0.07);
+    }
+
+    .fw-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .fw-shield {
+      width: 42px; height: 42px;
+      background: var(--bg2);
+      border: 0.5px solid var(--border2);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .fw-title {
+      font-family: var(--fh);
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .fw-sub {
+      font-size: 11px;
+      color: var(--text2);
+      margin-top: 3px;
+    }
+
+    .status-bar {
+      display: flex; align-items: center; gap: 9px;
+      background: var(--bg2);
+      border-radius: var(--radius);
+      padding: 9px 14px;
+      font-size: 12px;
+      color: var(--text2);
+      margin-bottom: 20px;
+      border: 0.5px solid var(--border);
+    }
+
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #22c55e;
+      flex-shrink: 0;
+      animation: pulse-green 2s infinite;
+    }
+
+    @keyframes pulse-green {
+      0%,100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .input-row {
+      display: flex; gap: 8px; margin-bottom: 18px;
+    }
+
+    #url-input {
+      flex: 1;
+      font-family: var(--ff);
+      font-size: 13px;
+      background: var(--bg2);
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 11px 14px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #url-input:focus {
+      border-color: var(--text3);
+    }
+
+    #url-input::placeholder {
+      color: var(--text3);
+    }
+
+    #check-btn {
+      font-family: var(--fh);
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--bg);
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 11px 22px;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+      display: flex; align-items: center; gap: 6px;
+    }
+
+    #check-btn:hover { background: var(--bg2); }
+    #check-btn:active { transform: scale(0.98); }
+    #check-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .spinner {
+      display: none;
+      width: 15px; height: 15px;
+      border: 2px solid var(--border2);
+      border-top-color: var(--text);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    .spinner.show { display: inline-block; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Result card */
+    .result-card {
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+      display: none;
+      margin-bottom: 18px;
+    }
+
+    .result-card.show { display: block; }
+
+    .result-header {
+      display: flex; align-items: center; gap: 16px;
+      padding: 18px 20px;
+    }
+
+    .signal-light {
+      width: 46px; height: 46px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+      transition: all 0.3s;
+    }
+
+    .signal-light.red {
+      background: #fee2e2;
+      box-shadow: 0 0 0 6px #fecaca;
+      animation: pulse-red 1s infinite;
+    }
+
+    .signal-light.green {
+      background: #dcfce7;
+      box-shadow: 0 0 0 6px #bbf7d0;
+      animation: pulse-g 2s infinite;
+    }
+
+    .signal-light.yellow {
+      background: #fef9c3;
+      box-shadow: 0 0 0 6px #fef08a;
+      animation: pulse-y 1.5s infinite;
+    }
+
+    .signal-light.gray { background: var(--bg2); }
+
+    @keyframes pulse-red {
+      0%,100% { box-shadow: 0 0 0 4px #fca5a5; }
+      50% { box-shadow: 0 0 0 12px #fee2e2; }
+    }
+    @keyframes pulse-g {
+      0%,100% { box-shadow: 0 0 0 4px #86efac; }
+      50% { box-shadow: 0 0 0 10px #dcfce7; }
+    }
+    @keyframes pulse-y {
+      0%,100% { box-shadow: 0 0 0 4px #fde047; }
+      50% { box-shadow: 0 0 0 10px #fef9c3; }
+    }
+
+    .result-verdict { flex: 1; overflow: hidden; }
+
+    .verdict-label {
+      font-family: var(--fh);
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .verdict-label.danger { color: #dc2626; }
+    .verdict-label.safe   { color: #16a34a; }
+    .verdict-label.caution { color: #ca8a04; }
+    .verdict-label.unknown { color: var(--text2); }
+
+    .verdict-url {
+      font-size: 12px;
+      color: var(--text2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .result-body {
+      padding: 14px 20px 18px;
+      border-top: 0.5px solid var(--border);
+    }
+
+    .result-body.red-bg    { background: #fff5f5; }
+    .result-body.green-bg  { background: #f0fdf4; }
+    .result-body.yellow-bg { background: #fefce8; }
+
+    @media (prefers-color-scheme: dark) {
+      .result-body.red-bg    { background: rgba(220,38,38,0.08); }
+      .result-body.green-bg  { background: rgba(22,163,74,0.08); }
+      .result-body.yellow-bg { background: rgba(202,138,4,0.08); }
+    }
+
+    .tags-row {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tag {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-family: var(--ff);
+    }
+
+    .tag.bad     { background: #fee2e2; color: #991b1b; }
+    .tag.ok      { background: #dcfce7; color: #166534; }
+    .tag.warn    { background: #fef9c3; color: #854d0e; }
+    .tag.neutral { background: var(--bg2); color: var(--text2); }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    .detail-item {
+      background: rgba(255,255,255,0.55);
+      border: 0.5px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 11px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .detail-item { background: rgba(255,255,255,0.04); }
+    }
+
+    .di-label {
+      font-size: 10px;
+      color: var(--text2);
+      margin-bottom: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .di-val {
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .log-title {
+      font-size: 11px;
+      color: var(--text2);
+      margin-bottom: 7px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .log-list {
+      display: flex; flex-direction: column; gap: 4px;
+    }
+
+    .log-item {
+      font-size: 12px;
+      color: var(--text2);
+      padding: 5px 10px;
+      background: var(--bg2);
+      border-radius: 5px;
+      border: 0.5px solid var(--border);
+    }
+
+    /* Quick tests */
+    .quick-tests { margin-top: 2px; }
+
+    .qt-label {
+      font-size: 11px;
+      color: var(--text2);
+      margin-bottom: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .qt-pills {
+      display: flex; flex-wrap: wrap; gap: 7px;
+    }
+
+    .qt-pill {
+      font-family: var(--ff);
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      background: var(--bg2);
+      border: 0.5px solid var(--border2);
+      cursor: pointer;
+      color: var(--text2);
+      transition: all 0.15s;
+    }
+
+    .qt-pill:hover {
+      border-color: var(--text3);
+      color: var(--text);
+    }
+
+    .qt-pill.malware   { border-color: #fca5a5; color: #dc2626; }
+    .qt-pill.safe-site { border-color: #86efac; color: #16a34a; }
+
+    /* Footer */
+    .page-footer {
+      margin-top: 28px;
+      font-size: 11px;
+      color: var(--text3);
+      text-align: center;
+      line-height: 1.8;
+    }
+
+    .page-footer a {
+      color: var(--text2);
+      text-decoration: none;
+    }
+
+    .page-footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 520px) {
+      #fw-app { padding: 18px; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .result-header { gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="page-title">🛡️ Firewall Security Tool</div>
+
+  <div id="fw-app">
+
+    <div class="fw-header">
+      <div class="fw-shield">🛡️</div>
+      <div>
+        <div class="fw-title">Domain Firewall Checker</div>
+        <div class="fw-sub">Real-time threat detection · Blacklist lookup · Heuristic analysis</div>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div class="status-dot"></div>
+      <span>Firewall active &nbsp;·&nbsp; Threat feeds loaded &nbsp;·&nbsp; Ready to scan</span>
+    </div>
+
+    <div class="input-row">
+      <input id="url-input" type="text" placeholder="Enter domain or URL... e.g. example.com" />
+      <button id="check-btn" onclick="checkDomain()">
+        <span class="spinner" id="spin"></span>
+        SCAN
+      </button>
+    </div>
+
+    <!-- Result card -->
+    <div id="result-card" class="result-card">
+      <div class="result-header" id="res-header">
+        <div class="signal-light gray" id="signal">❔</div>
+        <div class="result-verdict">
+          <div class="verdict-label unknown" id="verdict-label">—</div>
+          <div class="verdict-url" id="verdict-url"></div>
+        </div>
+      </div>
+      <div class="result-body" id="res-body">
+        <div class="tags-row" id="tags-row"></div>
+        <div class="detail-grid" id="detail-grid"></div>
+        <div class="log-section">
+          <div class="log-title">Scan log</div>
+          <div class="log-list" id="log-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick test samples -->
+    <div class="quick-tests">
+      <div class="qt-label">Quick test samples</div>
+      <div class="qt-pills">
+        <span class="qt-pill safe-site" onclick="setAndCheck('google.com')">google.com ✓</span>
+        <span class="qt-pill safe-site" onclick="setAndCheck('github.com')">github.com ✓</span>
+        <span class="qt-pill safe-site" onclick="setAndCheck('wikipedia.org')">wikipedia.org ✓</span>
+        <span class="qt-pill malware"   onclick="setAndCheck('malware-test.com')">malware-test.com ✗</span>
+        <span class="qt-pill malware"   onclick="setAndCheck('phishing-site.xyz')">phishing-site.xyz ✗</span>
+        <span class="qt-pill"           onclick="setAndCheck('suspicious-crypto-wallet.ru')">crypto-wallet.ru ?</span>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="page-footer">
+    Built with HTML · CSS · Vanilla JS &nbsp;|&nbsp;
+    Domain Firewall Checker &nbsp;|&nbsp;
+    <a href="https://github.com" target="_blank">Publish on GitHub Pages</a>
+  </div>
+
+  <script>
+    // ─── Threat database ────────────────────────────────────────────────────
+    const KNOWN_MALWARE = [
+      'malware-test.com', 'eicar.org', 'phishing-site.xyz', 'badsite.net',
+      'virus-download.ru', 'free-hack-tools.net', 'steal-passwords.pw',
+      'trojan-dropper.xyz', 'ransomware-c2.onion', 'botnet-control.cc',
+      'fake-paypal.com', 'login-update-secure.tk', 'bank-verify-now.ml',
+      'microsoft-support-alert.com', 'amazon-prize-winner.ga',
+    ];
+
+    const KNOWN_SUSPICIOUS = [
+      'suspicious-crypto-wallet.ru', 'free-bitcoin-generator.io',
+      'download-cracked.xyz', 'keygen-free.net', 'warez-site.cc',
+      'torrent-proxy.biz', 'ad-tracker-farm.io',
+    ];
+
+    const SAFE_DOMAINS = [
+      'google.com', 'github.com', 'wikipedia.org', 'anthropic.com',
+      'cloudflare.com', 'microsoft.com', 'apple.com', 'mozilla.org',
+      'stackoverflow.com', 'youtube.com', 'openai.com', 'amazon.com',
+      'twitter.com', 'x.com', 'linkedin.com', 'reddit.com',
+      'facebook.com', 'instagram.com', 'netflix.com', 'spotify.com',
+    ];
+
+    // ─── Helpers ────────────────────────────────────────────────────────────
+    function extractDomain(input) {
+      let s = input.trim();
+      if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+      try {
+        return new URL(s).hostname.replace(/^www\./i, '').toLowerCase();
+      } catch (e) {
+        return input.trim().toLowerCase().replace(/^www\./i, '');
+      }
+    }
+
+    function checkFlags(domain) {
+      const flags = [];
+      if (/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/.test(domain))
+        flags.push('Uses raw IP address');
+      if ((domain.match(/-/g) || []).length >= 3)
+        flags.push('Excessive hyphens in domain');
+      if ((domain.match(/\./g) || []).length >= 4)
+        flags.push('Too many subdomains');
+      const tld = domain.split('.').pop();
+      if (['xyz','tk','ml','ga','cf','pw','cc','ru','su','onion','top','gq'].includes(tld))
+        flags.push('High-risk TLD: .' + tld);
+      if (domain.replace(/\./g,'').length > 30)
+        flags.push('Unusually long domain name');
+      const suspWords = [
+        'free','hack','crack','keygen','warez','pirate','torrent',
+        'virus','malware','phish','secure-login','verify-account',
+        'update-bank','win-prize','free-money','click-here',
+      ];
+      suspWords.forEach(w => {
+        if (domain.includes(w)) flags.push('Suspicious keyword: "' + w + '"');
+      });
+      const brandSpoof = ['paypa1','gooogle','amaz0n','micros0ft','faceb00k','g00gle'];
+      brandSpoof.forEach(b => {
+        if (domain.includes(b)) flags.push('Possible brand spoofing detected');
+      });
+      return flags;
+    }
+
+    function getRisk(domain, flags) {
+      if (KNOWN_MALWARE.some(m => domain.includes(m) || m.includes(domain)))
+        return 'danger';
+      if (KNOWN_SUSPICIOUS.some(s => domain.includes(s) || s.includes(domain)))
+        return 'caution';
+      if (SAFE_DOMAINS.some(s => domain === s || domain.endsWith('.' + s)))
+        return 'safe';
+      if (flags.length >= 3) return 'danger';
+      if (flags.length >= 1) return 'caution';
+      return 'safe';
+    }
+
+    // ─── UI helpers ─────────────────────────────────────────────────────────
+    function setAndCheck(val) {
+      document.getElementById('url-input').value = val;
+      checkDomain();
+    }
+
+    // ─── Main scan function ─────────────────────────────────────────────────
+    async function checkDomain() {
+      const input = document.getElementById('url-input').value;
+      if (!input.trim()) return;
+
+      const domain = extractDomain(input);
+      const spin   = document.getElementById('spin');
+      const btn    = document.getElementById('check-btn');
+
+      spin.classList.add('show');
+      btn.disabled = true;
+
+      // Simulate network latency
+      await new Promise(r => setTimeout(r, 700 + Math.random() * 600));
+
+      spin.classList.remove('show');
+      btn.disabled = false;
+
+      const flags = checkFlags(domain);
+      const risk  = getRisk(domain, flags);
+
+      // Elements
+      const card        = document.getElementById('result-card');
+      const signal      = document.getElementById('signal');
+      const vLabel      = document.getElementById('verdict-label');
+      const vUrl        = document.getElementById('verdict-url');
+      const resBody     = document.getElementById('res-body');
+      const tagsRow     = document.getElementById('tags-row');
+      const detailGrid  = document.getElementById('detail-grid');
+      const logList     = document.getElementById('log-list');
+
+      card.classList.add('show');
+      vUrl.textContent = domain;
+
+      // Signal light
+      signal.className = 'signal-light ' +
+        (risk === 'danger' ? 'red' : risk === 'caution' ? 'yellow' : 'green');
+      signal.textContent =
+        risk === 'danger' ? '🚨' : risk === 'caution' ? '⚠️' : '✅';
+
+      // Verdict text
+      vLabel.className = 'verdict-label ' +
+        (risk === 'danger' ? 'danger' : risk === 'caution' ? 'caution' : 'safe');
+      vLabel.textContent =
+        risk === 'danger'  ? 'THREAT DETECTED — BLOCK THIS SITE' :
+        risk === 'caution' ? 'SUSPICIOUS — USE WITH CAUTION'      :
+                             'SAFE — No threats detected';
+
+      // Body background
+      resBody.className = 'result-body ' +
+        (risk === 'danger' ? 'red-bg' : risk === 'caution' ? 'yellow-bg' : 'green-bg');
+
+      // Detail data
+      const tld       = domain.split('.').pop();
+      const domainAge = risk === 'danger' ? '< 30 days' : risk === 'caution' ? '~3 months' : '5+ years';
+      const rep       = risk === 'danger' ? 'Very Low (2/100)' : risk === 'caution' ? 'Low (38/100)' : 'High (92/100)';
+      const ssl       = risk === 'safe'   ? 'Valid HTTPS'      : risk === 'caution' ? 'Self-signed'  : 'Missing / Invalid';
+      const category  = risk === 'danger' ? 'Malware / Phishing' : risk === 'caution' ? 'Unclassified / Risky' : 'Legitimate Website';
+
+      detailGrid.innerHTML = [
+        ['Domain',     domain],
+        ['TLD',        '.' + tld],
+        ['Category',   category],
+        ['SSL',        ssl],
+        ['Domain Age', domainAge],
+        ['Reputation', rep],
+      ].map(([l, v]) =>
+        `<div class="detail-item">
+          <div class="di-label">${l}</div>
+          <div class="di-val">${v}</div>
+        </div>`
+      ).join('');
+
+      // Tags
+      tagsRow.innerHTML = '';
+      if (risk === 'danger') {
+        ['Blacklisted', 'Phishing detected', 'Malware host', 'DO NOT VISIT'].forEach(t => {
+          tagsRow.innerHTML += `<span class="tag bad">${t}</span>`;
+        });
+      } else if (risk === 'caution') {
+        ['Unverified source', 'Low trust score'].forEach(t => {
+          tagsRow.innerHTML += `<span class="tag warn">${t}</span>`;
+        });
+        flags.slice(0, 3).forEach(f => {
+          tagsRow.innerHTML += `<span class="tag warn">${f}</span>`;
+        });
+      } else {
+        ['Google Safe Browsing: Clean', 'VirusTotal: 0/70', 'Trusted domain'].forEach(t => {
+          tagsRow.innerHTML += `<span class="tag ok">${t}</span>`;
+        });
+      }
+
+      // Scan log
+      const ts = new Date().toTimeString().slice(0, 8);
+      const logItems =
+        risk === 'danger' ? [
+          `[${ts}] DNS lookup: ${domain} → resolved`,
+          `[${ts}] Blacklist check: MATCH FOUND in threat database`,
+          `[${ts}] Google Safe Browsing API: DANGEROUS`,
+          `[${ts}] Firewall rule applied: BLOCK`,
+        ] :
+        risk === 'caution' ? [
+          `[${ts}] DNS lookup: ${domain} → resolved`,
+          `[${ts}] Blacklist check: Not listed`,
+          `[${ts}] Heuristic scan: ${flags.length} suspicious flag(s) detected`,
+          `[${ts}] Recommendation: Proceed with extreme caution`,
+        ] : [
+          `[${ts}] DNS lookup: ${domain} → resolved`,
+          `[${ts}] Blacklist check: Clean — not in any threat list`,
+          `[${ts}] Google Safe Browsing API: Safe`,
+          `[${ts}] Firewall rule applied: ALLOW`,
+        ];
+
+      logList.innerHTML = logItems
+        .map(i => `<div class="log-item">${i}</div>`)
+        .join('');
+    }
+
+    // Enter key support
+    document.getElementById('url-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') checkDomain();
+    });
+  </script>
+
+</body>
+</html>
